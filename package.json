@@ -1,0 +1,19 @@
+{
+  "name": "newsbrief",
+  "version": "0.1.0",
+  "description": "定时采集 Rust / 赛车领域资讯，用 LLM 生成每日日报",
+  "type": "module",
+  "scripts": {
+    "fetch": "bun run src/index.ts fetch",
+    "digest": "bun run src/index.ts digest",
+    "run-all": "bun run src/index.ts run",
+    "typecheck": "bunx tsc --noEmit"
+  },
+  "dependencies": {
+    "rss-parser": "^3.13.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "typescript": "^5.7.0"
+  }
+}

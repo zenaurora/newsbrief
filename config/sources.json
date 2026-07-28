@@ -1,0 +1,35 @@
+{
+  "topics": [
+    {
+      "id": "rust",
+      "name": "Rust",
+      "sources": [
+        { "id": "rust-blog", "name": "Rust 官方博客", "type": "rss", "url": "https://blog.rust-lang.org/feed.xml" },
+        { "id": "inside-rust", "name": "Inside Rust", "type": "rss", "url": "https://blog.rust-lang.org/inside-rust/feed.xml" },
+        { "id": "this-week-in-rust", "name": "This Week in Rust", "type": "rss", "url": "https://this-week-in-rust.org/rss.xml" },
+        { "id": "r-rust", "name": "r/rust", "type": "rss", "url": "https://www.reddit.com/r/rust/.rss" },
+        { "id": "lobsters-rust", "name": "Lobsters #rust", "type": "rss", "url": "https://lobste.rs/t/rust.rss" },
+        { "id": "hn-rust", "name": "Hacker News (rust)", "type": "rss", "url": "https://hnrss.org/newest?q=rust" },
+        { "id": "rust-internals", "name": "Rust Internals 论坛", "type": "rss", "url": "https://internals.rust-lang.org/latest.rss" },
+        { "id": "rust-releases", "name": "Rust 版本发布", "type": "rss", "url": "https://github.com/rust-lang/rust/releases.atom" },
+        { "id": "rfcs-merged", "name": "已合并 RFC", "type": "rss", "url": "https://github.com/rust-lang/rfcs/commits/master.atom" },
+        { "id": "rfcs-new", "name": "新 RFC 提案", "type": "github-pulls", "repo": "rust-lang/rfcs" }
+      ]
+    },
+    {
+      "id": "racing",
+      "name": "赛车 / 模拟器",
+      "sources": [
+        { "id": "iracing-news", "name": "iRacing 官方新闻", "type": "rss", "url": "https://www.iracing.com/feed/" },
+        { "id": "r-iracing", "name": "r/iRacing", "type": "rss", "url": "https://www.reddit.com/r/iRacing/.rss" },
+        { "id": "boxthislap", "name": "Boxthislap (模拟赛车/外设)", "type": "rss", "url": "https://www.boxthislap.org/feed/" },
+        { "id": "r-simracing", "name": "r/simracing", "type": "rss", "url": "https://www.reddit.com/r/simracing/.rss" },
+        { "id": "motorsport-f1", "name": "Motorsport.com F1", "type": "rss", "url": "https://www.motorsport.com/rss/f1/news/" },
+        { "id": "the-race", "name": "The Race", "type": "rss", "url": "https://www.the-race.com/feed/" },
+        { "id": "f1-official", "name": "F1 官方", "type": "rss", "url": "https://www.formula1.com/content/fom-website/en/latest/all.xml" },
+        { "id": "r-formula1", "name": "r/formula1", "type": "rss", "url": "https://www.reddit.com/r/formula1/.rss" },
+        { "id": "sportscar365", "name": "Sportscar365 (GT3/耐力)", "type": "rss", "url": "https://sportscar365.com/feed/" }
+      ]
+    }
+  ]
+}

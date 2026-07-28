@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.mkh.newsbrief</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/mkh/.bun/bin/bun</string>
+        <string>run</string>
+        <string>src/index.ts</string>
+        <string>run</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/mkh/code1/newsbrief</string>
+
+    <!-- 每天 08:00 执行：采集 + 生成日报 -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>8</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/Users/mkh/code1/newsbrief/data/launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/mkh/code1/newsbrief/data/launchd.log</string>
+</dict>
+</plist>
