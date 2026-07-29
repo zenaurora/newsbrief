@@ -7,6 +7,7 @@
     "fetch": "bun run src/index.ts fetch",
     "digest": "bun run src/index.ts digest",
     "run-all": "bun run src/index.ts run",
+    "publish:blog": "bun run scripts/publish-blog.ts",
     "typecheck": "bunx tsc --noEmit"
   },
   "dependencies": {
