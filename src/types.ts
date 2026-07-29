@@ -33,4 +33,6 @@ export interface FeedItem {
   publishedAt: string;
   /** 纯文本摘要片段，已截断 */
   summary: string;
+  /** Reddit 链接帖的 [link] 外链目标，供补料阶段抓正文；非链接帖为空 */
+  extLink?: string;
 }

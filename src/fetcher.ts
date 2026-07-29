@@ -6,6 +6,7 @@ import type { FeedItem, SourceConfig } from "./types";
 
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+export { USER_AGENT, decodeEntities };
 const SUMMARY_MAX = 500;
 /** 同一域名下两次请求的间隔，避免限流；Reddit 对匿名拉取尤其严格，间隔要更长 */
 const PER_HOST_DELAY_MS = 2_000;
@@ -69,6 +70,18 @@ function toIso(dateStr: string | undefined): string {
   return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
+/**
+ * Reddit 链接帖的 RSS 摘要只有 submitted by 占位符，真正的内容在 [link] 指向的外链里。
+ * 把外链 URL 从 content HTML 里抠出来存下，供补料阶段抓正文；
+ * 自帖的 [link] 指回帖子本身，没有补料价值，过滤掉。
+ */
+function extractExtLink(html: string | undefined, selfLink: string): string {
+  const m = html?.match(/<a href="([^"]+)">\s*\[link\]\s*<\/a>/);
+  if (!m) return "";
+  const url = decodeEntities(m[1]).trim();
+  return url && url !== selfLink ? url : "";
+}
+
 async function fetchRss(topic: string, source: SourceConfig): Promise<FeedItem[]> {
   const xml = await fetchFeedText(source.url!);
   const feed = await parser.parseString(xml);
@@ -83,6 +96,7 @@ async function fetchRss(topic: string, source: SourceConfig): Promise<FeedItem[]
       link: it.link!,
       publishedAt: toIso(it.isoDate ?? it.pubDate),
       summary: toPlainSummary(it.contentSnippet ?? it.content ?? it.summary),
+      extLink: extractExtLink(it.content, it.link!),
     }));
 }
 
