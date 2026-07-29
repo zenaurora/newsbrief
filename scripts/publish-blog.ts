@@ -22,12 +22,12 @@ const BLOG_DAILY_DIR =
 const FORCE = process.argv.includes("--force");
 
 /** 话题 id → 博客里展示用的短名 */
-const TOPIC_LABELS: Record<string, string> = {
+export const TOPIC_LABELS: Record<string, string> = {
   rust: "Rust",
   racing: "赛车",
 };
 
-interface ParsedDigest {
+export interface ParsedDigest {
   date: string;
   topic: string;
   title: string;
@@ -36,7 +36,7 @@ interface ParsedDigest {
   body: string;
 }
 
-function cleanDigest(raw: string, date: string, topic: string): ParsedDigest {
+export function cleanDigest(raw: string, date: string, topic: string): ParsedDigest {
   const lines = raw.split("\n");
   let sourceCount: number | null = null;
   let topicName = TOPIC_LABELS[topic] ?? topic;
@@ -167,4 +167,4 @@ async function main() {
   console.log(`发布完成：新增 ${published} 篇，跳过已存在 ${skipped} 篇`);
 }
 
-main();
+if (import.meta.main) main();

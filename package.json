@@ -8,6 +8,7 @@
     "digest": "bun run src/index.ts digest",
     "run-all": "bun run src/index.ts run",
     "publish:blog": "bun run scripts/publish-blog.ts",
+    "publish:xhs": "bun run scripts/publish-xhs.ts",
     "typecheck": "bunx tsc --noEmit"
   },
   "dependencies": {
