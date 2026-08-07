@@ -3,8 +3,8 @@
  *
  * 小红书长文笔记的约束决定了转换方式：
  *  - 标题 ≤ 20 字 → 固定用「{话题} Daily · MM-DD」
- *  - 不渲染 Markdown、链接不可点 → 速览开头 + 按小节分组的条目全文（纯文本），
- *    超出长文字数上限时按条目折叠，结尾引导去博客看带链接的版本
+ *  - 不渲染 Markdown、链接不可点 → 速览开头 + 按小节分组的全部条目（纯文本），
+ *    结尾给出带链接的博客地址
  *
  * 用法：bun run scripts/publish-xhs.ts [--force] [--copy]
  *   默认跳过 xhs/ 里已存在的文案；--force 覆盖重写；--copy 把最新一篇复制进剪贴板。
@@ -18,9 +18,6 @@ const DIGEST_DIR = join(ROOT, "digests");
 const XHS_DIR = process.env.XHS_DIR ?? join(ROOT, "xhs");
 const FORCE = process.argv.includes("--force");
 const COPY = process.argv.includes("--copy");
-
-/** 正文字数预算（长文笔记，留余量给平台计数差异） */
-const BODY_BUDGET = 4800;
 
 const BLOG_URL = "zenaurora.github.io/daily";
 
@@ -91,45 +88,22 @@ function plainText(text: string): string {
     .trim();
 }
 
-/** 按句子边界把段落收到预算内，保证输出的都是完整句 */
-function fitSentences(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const sentences = text.split(/(?<=[。！？])/);
-  let out = "";
-  for (const s of sentences) {
-    if (out.length + s.length > max) break;
-    out += s;
-  }
-  return out || sentences[0];
-}
-
-function buildNote(date: string, topic: string, body: string) {
+export function buildNote(date: string, topic: string, body: string) {
   const label = TOPIC_LABELS[topic] ?? topic;
   const title = `${label} Daily · ${date.slice(5)}`;
   const { overview, items } = parseBody(body);
   const tags = TOPIC_TAGS[topic] ?? "#技术日报";
   const footer = `\n完整版（带链接）在博客：${BLOG_URL}\n\n${tags}`;
 
-  // 开头：速览段直接用，超预算一半就按句子边界收
-  const head = fitSentences(overview, Math.floor(BODY_BUDGET / 2));
-
-  // 逐条塞条目（全文），按小节分组，塞不下就停
-  const parts: string[] = [head, ""];
-  let used = head.length + footer.length + 30; // 30 = 小节标题和折叠行余量
-  let shown = 0;
+  // 全量展开每条资讯；不在转换阶段施加人为字数预算或二次截断。
+  const parts: string[] = [overview, ""];
   let lastSection = "";
   for (const it of items) {
-    const desc = fitSentences(plainText(it.desc), 400);
+    const desc = plainText(it.desc);
     const sectionLine = it.section && it.section !== lastSection ? `【${it.section}】\n` : "";
     const line = `${sectionLine}▸ ${it.title}\n${desc}`;
-    if (used + line.length + 2 > BODY_BUDGET) break;
     parts.push(line, "");
-    used += line.length + 2; // +2：每条后面还跟一个空行
     lastSection = it.section || lastSection;
-    shown++;
-  }
-  if (shown < items.length) {
-    parts.push(`剩下 ${items.length - shown} 条不展开了，都在博客完整版里。`);
   }
 
   const note = `${parts.join("\n").trim()}\n${footer}`;

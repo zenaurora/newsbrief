@@ -8,8 +8,9 @@
  *  - 整段删除【小红书草稿】小节
  *  - 去掉结尾的去 AI 味评分行和悬空分隔线
  *
- * 用法：bun run scripts/publish-blog.ts [--force]
- *   默认跳过博客里已存在的日报；--force 覆盖重写。
+ * 用法：bun run scripts/publish-blog.ts [--force] [--push]
+ *   默认跳过博客里已存在的日报；--force 覆盖重写；
+ *   --push 发布后在博客仓库里自动 commit + push，触发 Pages 部署。
  */
 import { mkdirSync, readdirSync, existsSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -20,6 +21,7 @@ const BLOG_DAILY_DIR =
   process.env.BLOG_DAILY_DIR ??
   resolve(ROOT, "../astro-erudite/src/content/daily");
 const FORCE = process.argv.includes("--force");
+const PUSH = process.argv.includes("--push");
 
 /** 话题 id → 博客里展示用的短名 */
 export const TOPIC_LABELS: Record<string, string> = {
@@ -58,8 +60,9 @@ export function cleanDigest(raw: string, date: string, topic: string): ParsedDig
       continue;
     }
 
-    // 【小红书草稿】小节：从标题行删到下一条分隔线（或文件尾）
-    if (!inXhs && /^(#{1,6}\s*)?(\*\*)?【小红书草稿】/.test(trimmed)) {
+    // 【小红书草稿】小节：从标题行删到下一条分隔线（或文件尾）。
+    // LLM 对标题格式不稳定（有时不带【】），括号一律当可选
+    if (!inXhs && /^(#{1,6}\s*)?(\*\*)?【?小红书草稿】?/.test(trimmed)) {
       inXhs = true;
       // 若紧邻上方是分隔线，把它也一并去掉
       while (kept.length > 0 && ["---", ""].includes(kept[kept.length - 1].trim())) {
@@ -132,6 +135,43 @@ function toFrontmatter(d: ParsedDigest): string {
   return fm.join("\n");
 }
 
+/** 在指定目录跑命令，失败直接抛 */
+async function run(cwd: string, cmd: string[]): Promise<string> {
+  const proc = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe" });
+  const [out, err] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  if ((await proc.exited) !== 0) {
+    throw new Error(`${cmd.join(" ")} 失败：${err || out}`);
+  }
+  return out.trim();
+}
+
+/** 把博客仓库里 daily 目录的变更 commit + push，触发 Pages 部署 */
+async function pushBlog(): Promise<void> {
+  const repo = await run(BLOG_DAILY_DIR, ["git", "rev-parse", "--show-toplevel"]);
+  await run(repo, ["git", "add", BLOG_DAILY_DIR]);
+
+  const staged = await run(repo, ["git", "diff", "--cached", "--name-status"]);
+  if (!staged) {
+    console.log("博客仓库没有 daily 变更，不需要提交");
+    return;
+  }
+
+  // 从暂存区汇总变更日期，拼提交信息
+  const dates = [...new Set(staged.match(/\d{4}-\d{2}-\d{2}/g) ?? [])].sort();
+  const summary = `content: daily ${dates.join(", ")}`;
+  const body = staged
+    .split("\n")
+    .map((l) => `- ${l.replace(/^A\t/, "新增 ").replace(/^M\t/, "更新 ")}`)
+    .join("\n");
+
+  await run(repo, ["git", "commit", "-m", summary, "-m", body]);
+  await run(repo, ["git", "push"]);
+  console.log(`已推送博客仓库：${summary}`);
+}
+
 async function main() {
   mkdirSync(BLOG_DAILY_DIR, { recursive: true });
 
@@ -165,6 +205,8 @@ async function main() {
     console.log(`  ✓ ${file} → ${outPath}`);
   }
   console.log(`发布完成：新增 ${published} 篇，跳过已存在 ${skipped} 篇`);
+
+  if (PUSH) await pushBlog();
 }
 
 if (import.meta.main) main();

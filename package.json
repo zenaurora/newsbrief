@@ -9,6 +9,7 @@
     "run-all": "bun run src/index.ts run",
     "publish:blog": "bun run scripts/publish-blog.ts",
     "publish:xhs": "bun run scripts/publish-xhs.ts",
+    "test": "bun test",
     "typecheck": "bunx tsc --noEmit"
   },
   "dependencies": {
