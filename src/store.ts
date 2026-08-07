@@ -100,7 +100,8 @@ export function pendingItems(topic: string, sinceHours: number, limit: number): 
     .prepare(`
       SELECT id, topic, source_id, source_name, title, link, published_at,
              -- 补过料的用抓回来的正文节选，没补过或补料失败的退回 feed 自带摘要
-             CASE WHEN enriched_summary != '' THEN enriched_summary ELSE summary END AS summary
+             CASE WHEN enriched_summary != '' THEN enriched_summary ELSE summary END AS summary,
+             CASE WHEN enriched_summary != '' THEN 'article' ELSE 'feed' END AS content_kind
       FROM items
       WHERE topic = ? AND digested_at IS NULL AND fetched_at >= ? AND published_at >= ?
       ORDER BY published_at DESC
@@ -116,6 +117,7 @@ export function pendingItems(topic: string, sinceHours: number, limit: number): 
     link: r.link,
     publishedAt: r.published_at,
     summary: r.summary,
+    contentKind: r.content_kind as FeedItem["contentKind"],
   }));
 }
 
@@ -135,24 +137,29 @@ export interface EnrichTarget {
   id: string;
   link: string;
   extLink: string;
+  summary: string;
 }
 
 /**
- * 取需要补料的条目：feed 自带摘要贫瘠（Reddit 占位符或过短）、还没补过料、
- * 且还有机会进日报的。按 id 聚合：同一条 link 在多个 topic 里只抓一次。
+ * 取需要补料的条目：只要还可能进入日报，就尽量抓原始文章正文，不再仅补
+ * “摘要过短”的条目。按 id 聚合：同一条 link 在多个 topic 里只抓一次。
  */
 export function enrichTargets(sinceHours: number): EnrichTarget[] {
   const fetchedSince = new Date(Date.now() - sinceHours * 3600_000).toISOString();
   const rows = db
     .prepare(`
-      SELECT id, MAX(link) AS link, MAX(ext_link) AS ext_link
+      SELECT id, MAX(link) AS link, MAX(ext_link) AS ext_link, MAX(summary) AS summary
       FROM items
       WHERE enriched_at IS NULL AND digested_at IS NULL AND fetched_at >= ?
-        AND (length(summary) < 200 OR summary LIKE 'submitted by%')
       GROUP BY id
     `)
     .all(fetchedSince) as Record<string, string>[];
-  return rows.map((r) => ({ id: r.id, link: r.link, extLink: r.ext_link }));
+  return rows.map((r) => ({
+    id: r.id,
+    link: r.link,
+    extLink: r.ext_link,
+    summary: r.summary,
+  }));
 }
 
 /**

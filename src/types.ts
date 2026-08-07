@@ -33,6 +33,8 @@ export interface FeedItem {
   publishedAt: string;
   /** 纯文本摘要片段，已截断 */
   summary: string;
+  /** 送入日报模型的材料来源：抓到的文章正文，或 feed/API 自带摘要 */
+  contentKind?: "article" | "feed";
   /** Reddit 链接帖的 [link] 外链目标，供补料阶段抓正文；非链接帖为空 */
   extLink?: string;
 }

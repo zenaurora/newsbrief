@@ -7,7 +7,8 @@ import type { FeedItem, SourceConfig } from "./types";
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 export { USER_AGENT, decodeEntities };
-const SUMMARY_MAX = 500;
+/** feed/API 自带材料的上限；文章页正文会在 enrich 阶段另行抓取 */
+const SUMMARY_MAX = 4000;
 /** 同一域名下两次请求的间隔，避免限流；Reddit 对匿名拉取尤其严格，间隔要更长 */
 const PER_HOST_DELAY_MS = 2_000;
 const HOST_DELAY_OVERRIDES: Record<string, number> = {
@@ -53,16 +54,43 @@ function decodeEntities(text: string): string {
   return text
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => fromCodePoint(Number.parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, dec) => fromCodePoint(Number(dec)))
-    .replace(/&([a-z]+);/gi, (_, name) => NAMED_ENTITIES[name.toLowerCase()] ?? " ");
+    .replace(/&([a-z]+);/gi, (entity, name) => NAMED_ENTITIES[name.toLowerCase()] ?? entity);
 }
 
-/** 去掉 HTML 标签，解码实体，压缩空白，截断到摘要长度 */
+/** 源站塞进 RSS 摘要的付费墙/导流口水话，进流水线前剔除，免得被 LLM 照抄进日报 */
+const SUMMARY_BOILERPLATE: RegExp[] = [
+  /全文需要解锁阅读[。.!！]?/g,
+  /点击阅读全文[。.!！]?/g,
+  /The post .+ appeared first on .+[.]?$/gi,
+];
+
+/** 去掉 HTML 标签，解码实体，压缩空白，剔除口水话，保留足够的原始材料 */
 function toPlainSummary(html: string | undefined): string {
   if (!html) return "";
-  return decodeEntities(html.replace(/<[^>]+>/g, " "))
+  let text = decodeEntities(html.replace(/<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, SUMMARY_MAX);
+    .trim();
+  for (const pattern of SUMMARY_BOILERPLATE) {
+    text = text.replace(pattern, "");
+  }
+  return text.trim().slice(0, SUMMARY_MAX);
+}
+
+/** GitHub API body 是 Markdown，不按 HTML 剥标签，避免误删 `Pin<&mut T>` 这类类型。 */
+function toPlainApiText(markdown: string | undefined): string {
+  if (!markdown) return "";
+  let text = decodeEntities(markdown).replace(/\s+/g, " ").trim();
+  for (const pattern of SUMMARY_BOILERPLATE) {
+    text = text.replace(pattern, "");
+  }
+  return text.trim().slice(0, SUMMARY_MAX);
+}
+
+/** 不假设 feed 的 content/summary/snippet 哪个最完整，清洗后取信息最多的一份。 */
+function bestFeedMaterial(...candidates: Array<string | undefined>): string {
+  return candidates
+    .map(toPlainSummary)
+    .reduce((best, current) => (current.length > best.length ? current : best), "");
 }
 
 function toIso(dateStr: string | undefined): string {
@@ -95,7 +123,7 @@ async function fetchRss(topic: string, source: SourceConfig): Promise<FeedItem[]
       title: it.title!.trim(),
       link: it.link!,
       publishedAt: toIso(it.isoDate ?? it.pubDate),
-      summary: toPlainSummary(it.contentSnippet ?? it.content ?? it.summary),
+      summary: bestFeedMaterial(it.content, it.summary, it.contentSnippet),
       extLink: extractExtLink(it.content, it.link!),
     }));
 }
@@ -125,7 +153,7 @@ async function fetchGithubPulls(topic: string, source: SourceConfig): Promise<Fe
     title: pr.title.trim(),
     link: pr.html_url,
     publishedAt: toIso(pr.created_at),
-    summary: toPlainSummary(pr.body ?? ""),
+    summary: toPlainApiText(pr.body ?? ""),
   }));
 }
 

@@ -1,13 +1,13 @@
 # newsbrief
 
 定时采集 **Rust** 和 **赛车/模拟器**（iRacing、F1、GT3、外设）两个领域的资讯，
-用 DeepSeek 筛选、摘要，每天生成中文日报 Markdown（附小红书文案草稿），
+尽量抓取每篇文章的正文，再用 DeepSeek 筛选、摘要，每天生成中文日报 Markdown，
 供博客 / 小红书等渠道人工审核后发布。
 
 ## 流程
 
 ```
-RSS/GitHub 信源 → SQLite 去重入库 → DeepSeek 筛选+摘要 → digests/YYYY-MM-DD-<topic>.md
+RSS/GitHub 信源 → SQLite 去重入库 → 原文正文补料 → DeepSeek 筛选+摘要 → digests/YYYY-MM-DD-<topic>.md
 ```
 
 ## 快速开始
@@ -17,6 +17,7 @@ bun install
 cp .env.example .env   # 填入 DEEPSEEK_API_KEY
 
 bun run fetch          # 只采集入库（不消耗 API）
+bun run enrich         # 给待处理条目抓取文章正文（不消耗 API）
 bun run digest         # 用库存内容生成日报
 bun run run-all        # 采集 + 日报，一步到位
 ```

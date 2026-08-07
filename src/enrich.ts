@@ -2,15 +2,15 @@ import { USER_AGENT, decodeEntities } from "./fetcher";
 import { enrichTargets, saveEnrichment } from "./store";
 
 /**
- * 贫摘要补料：Reddit 链接帖这类 feed 只给「submitted by /u/xxx」占位符，
- * 模型拿不到料又被禁止编造，摘要只能干瘪。这一步在生成日报前抓外链正文、
- * 去标签后存回库里，给模型真材实料。结果按 id 缓存，每条链接只抓一次。
+ * 原文补料：在生成日报前尽量抓取每条资讯的源页面正文，去掉网页壳后存回库里。
+ * Reddit 链接帖优先抓其外链；抓不到时由 store 退回 feed/API 自带摘要。
+ * 结果按 id 缓存，每条链接只抓一次。
  */
 
 /** 与日报窗口一致：只给可能进今天日报的条目补料，历史条目不浪费请求 */
 const SINCE_HOURS = 36;
-/** 补料正文的截断长度。feed 摘要上限是 500，这里放宽——补料的目的就是多给料 */
-const ENRICHED_MAX = 2000;
+/** 单篇文章正文上限；digest 还会按当日总输入预算做第二层裁剪 */
+const ENRICHED_MAX = 6000;
 /** 图片 / 视频 / 二进制文件抓不出可读正文，直接跳过 */
 const SKIP_URL = /\.(png|jpe?g|gif|webp|svg|mp4|webm|pdf|zip)(\?|$)/i;
 const SKIP_HOSTS = new Set([
@@ -25,17 +25,21 @@ const PER_HOST_DELAY_MS = 1_000;
  * 从整页 HTML 提取正文：优先 <article>/<main> 缩小范围（避开导航页脚），
  * 去掉脚本样式，剥标签、解实体、压空白，截断到补料上限。
  */
-function htmlToText(html: string): string {
+export function htmlToText(html: string): string {
   const scoped =
     html.match(/<article[\s\S]*?<\/article>/i)?.[0] ??
     html.match(/<main[\s\S]*?<\/main>/i)?.[0] ??
     html;
   return decodeEntities(
     scoped
-      .replace(/<(script|style|nav|header|footer)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<(script|style|nav|header|footer|aside|form|svg)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<\/?(?:p|div|section|h[1-6]|li|blockquote|pre|br)[^>]*>/gi, "\n")
       .replace(/<[^>]+>/g, " "),
   )
-    .replace(/\s+/g, " ")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n")
     .trim()
     .slice(0, ENRICHED_MAX);
 }
@@ -75,7 +79,15 @@ export async function enrichAll(): Promise<void> {
   for (const t of targets) {
     const url = t.extLink || t.link;
     const host = hostOf(url);
-    if (!host || SKIP_HOSTS.has(host) || host.endsWith("reddit.com") || SKIP_URL.test(url)) {
+    // GitHub PR 的 API body 已经是作者原文；网页壳比它噪声更大，直接保留 feed/API 材料。
+    const apiBodyIsBetter = /github\.com\/[^/]+\/[^/]+\/pull\/\d+/.test(url) && t.summary.length >= 100;
+    if (
+      !host ||
+      SKIP_HOSTS.has(host) ||
+      host.endsWith("reddit.com") ||
+      SKIP_URL.test(url) ||
+      apiBodyIsBetter
+    ) {
       saveEnrichment(t.id, "");
       skipped++;
       continue;
