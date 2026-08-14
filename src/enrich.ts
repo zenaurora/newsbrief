@@ -17,6 +17,7 @@ const SKIP_HOSTS = new Set([
   "i.redd.it", "v.redd.it", // Reddit 媒体直链
   "www.youtube.com", "youtu.be", // 视频页抓不到字幕，正文全是站点模板
   "x.com", "twitter.com", // 需要登录，抓回来只有壳
+  "www.reuters.com", "reuters.com", // 匿名正文请求稳定返回 401，保留 feed 摘要即可
 ]);
 /** 同域名串行间隔。补料的目标域很分散，1 秒足够礼貌 */
 const PER_HOST_DELAY_MS = 1_000;

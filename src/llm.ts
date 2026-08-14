@@ -7,6 +7,17 @@ const MODEL = process.env.DEEPSEEK_MODEL ?? "deepseek-v4-flash";
  * 32k 给日报正文和第二遍改写留出余量；可用环境变量按模型上限覆盖。
  */
 const MAX_TOKENS = Number.parseInt(process.env.DEEPSEEK_MAX_TOKENS ?? "32000", 10);
+const configuredTimeoutMs = Number.parseInt(process.env.DEEPSEEK_TIMEOUT_MS ?? "600000", 10);
+const DEFAULT_TIMEOUT_MS = Number.isFinite(configuredTimeoutMs) && configuredTimeoutMs > 0
+  ? configuredTimeoutMs
+  : 600_000;
+
+export interface ChatRequestOptions {
+  thinking?: "enabled" | "disabled";
+  reasoningEffort?: "low" | "high" | "xhigh" | "max";
+  maxTokens?: number;
+  timeoutMs?: number;
+}
 
 export interface ChatResult {
   content: string;
@@ -23,29 +34,41 @@ export function isCompleteFinishReason(reason: string | null | undefined): boole
   return reason === "stop";
 }
 
-export async function chatDetailed(system: string, user: string): Promise<ChatResult> {
+export async function chatDetailed(
+  system: string,
+  user: string,
+  options: ChatRequestOptions = {},
+): Promise<ChatResult> {
   const apiKey = requireEnv("DEEPSEEK_API_KEY");
+  const thinking = options.thinking ?? "enabled";
+  const timeoutMs = options.timeoutMs && options.timeoutMs > 0
+    ? options.timeoutMs
+    : DEFAULT_TIMEOUT_MS;
+  const body: Record<string, unknown> = {
+    model: MODEL,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+    thinking: { type: thinking },
+    max_tokens: options.maxTokens ?? MAX_TOKENS,
+  };
+  if (thinking === "enabled") {
+    body.reasoning_effort = options.reasoningEffort ?? "high";
+  } else {
+    // DeepSeek 的 thinking 模式会忽略 temperature；关闭 thinking 的编辑型调用才设置它。
+    body.temperature = 0.4;
+  }
+
   const res = await fetch(API_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    // 无人值守的定时任务，必须有超时兜底，防止连接挂起堆积进程；thinking 模式会先推理
-    // 再出正文，耗时明显变长，所以给到 10 分钟
-    signal: AbortSignal.timeout(600_000),
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      // 开启深度推理：日报是无人值守产出，质量优先于延迟
-      thinking: { type: "enabled" },
-      reasoning_effort: "high",
-      temperature: 0.4,
-      max_tokens: MAX_TOKENS,
-    }),
+    // 无人值守任务保留请求级超时；合并/改写关闭 thinking 后通常会明显快于原来的 10 分钟上限。
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     throw new Error(`DeepSeek API ${res.status}: ${await res.text()}`);

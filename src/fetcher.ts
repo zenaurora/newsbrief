@@ -33,6 +33,9 @@ async function fetchFeedText(url: string): Promise<string> {
       await Bun.sleep(30_000);
       continue;
     }
+    if (res.status === 429) {
+      throw new Error("HTTP 429（已等待 30 秒重试，仍被限流；条目留待下次采集）");
+    }
     throw new Error(`HTTP ${res.status}`);
   }
 }

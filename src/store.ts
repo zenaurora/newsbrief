@@ -144,22 +144,32 @@ export interface EnrichTarget {
  * 取需要补料的条目：只要还可能进入日报，就尽量抓原始文章正文，不再仅补
  * “摘要过短”的条目。按 id 聚合：同一条 link 在多个 topic 里只抓一次。
  */
-export function enrichTargets(sinceHours: number): EnrichTarget[] {
-  const fetchedSince = new Date(Date.now() - sinceHours * 3600_000).toISOString();
-  const rows = db
+export function selectEnrichTargets(
+  database: Database,
+  sinceHours: number,
+  now = Date.now(),
+): EnrichTarget[] {
+  const fetchedSince = new Date(now - sinceHours * 3600_000).toISOString();
+  const publishedSince = new Date(now - PUBLISHED_MAX_AGE_MS).toISOString();
+  const rows = database
     .prepare(`
       SELECT id, MAX(link) AS link, MAX(ext_link) AS ext_link, MAX(summary) AS summary
       FROM items
-      WHERE enriched_at IS NULL AND digested_at IS NULL AND fetched_at >= ?
+      WHERE enriched_at IS NULL AND digested_at IS NULL
+        AND fetched_at >= ? AND published_at >= ?
       GROUP BY id
     `)
-    .all(fetchedSince) as Record<string, string>[];
+    .all(fetchedSince, publishedSince) as Record<string, string>[];
   return rows.map((r) => ({
     id: r.id,
     link: r.link,
     extLink: r.ext_link,
     summary: r.summary,
   }));
+}
+
+export function enrichTargets(sinceHours: number): EnrichTarget[] {
+  return selectEnrichTargets(db, sinceHours);
 }
 
 /**

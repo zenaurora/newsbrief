@@ -33,4 +33,21 @@ describe("chatDetailed", () => {
     expect(isCompleteFinishReason(result.finishReason)).toBe(false);
     expect(isCompleteFinishReason("stop")).toBe(true);
   });
+
+  test("编辑型调用可以关闭 thinking，并不再发送 reasoning_effort", async () => {
+    process.env.DEEPSEEK_API_KEY = "test-key";
+    let payload: Record<string, unknown> | undefined;
+    globalThis.fetch = ((_, init) => {
+      payload = JSON.parse(String(init?.body));
+      return Promise.resolve(new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: "完成" } }],
+      }), { headers: { "Content-Type": "application/json" } }));
+    }) as typeof fetch;
+
+    await chatDetailed("system", "user", { thinking: "disabled" });
+
+    expect(payload?.thinking).toEqual({ type: "disabled" });
+    expect(payload?.reasoning_effort).toBeUndefined();
+    expect(payload?.temperature).toBe(0.4);
+  });
 });
