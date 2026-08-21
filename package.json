@@ -6,7 +6,10 @@
   "scripts": {
     "fetch": "bun run src/index.ts fetch",
     "digest": "bun run src/index.ts digest",
+    "all": "bun run src/index.ts run",
     "run-all": "bun run src/index.ts run",
+    "blog": "bun run scripts/publish-blog.ts",
+    "xhs": "bun run scripts/publish-xhs.ts",
     "publish:blog": "bun run scripts/publish-blog.ts",
     "publish:xhs": "bun run scripts/publish-xhs.ts",
     "test": "bun test",

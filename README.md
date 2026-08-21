@@ -19,7 +19,9 @@ cp .env.example .env   # 填入 DEEPSEEK_API_KEY
 bun run fetch          # 只采集入库（不消耗 API）
 bun run enrich         # 给待处理条目抓取文章正文（不消耗 API）
 bun run digest         # 用库存内容生成日报
-bun run run-all        # 采集 + 日报，一步到位
+bun run all            # 采集 + 补料 + 日报，一步到位
+bun run xhs            # 从日报生成小红书文案
+bun run blog           # 从日报生成博客内容
 ```
 
 日报输出在 `digests/`，每个主题一份，例如 `2026-07-27-rust.md`。
@@ -31,6 +33,13 @@ bun run run-all        # 采集 + 日报，一步到位
 DeepSeek thinking；原始材料筛选仍使用高推理。同一天已有日报时默认跳过，避免手动
 重跑用少量增量覆盖完整文件；确需重做可运行
 `NEWSBRIEF_OVERWRITE_DIGEST=1 bun run digest`。
+
+运行 `bun run xhs` 会从完整日报生成小红书纯文本。整份 txt（含标题）超过
+9000 字，或最终收录超过 40 条时，会按完整资讯条目尽量均衡地拆成上、下篇；极端
+情况下会继续拆成更多篇。第一篇仍使用原文件名，后续依次增加 `-part2`、`-part3`
+后缀。完整日报和博客文章不会被拆分。可用 `NEWSBRIEF_XHS_MAX_CHARS` 与
+`NEWSBRIEF_XHS_MAX_ITEMS` 调整阈值；已有旧文案需加 `--force` 才会重新生成分篇，
+例如 `bun run xhs --force`。
 
 ## 定时运行（launchd）
 
